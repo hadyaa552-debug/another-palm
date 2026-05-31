@@ -3,9 +3,9 @@
 import { useState, useEffect, useRef, FormEvent } from "react";
 
 /* ─── DATA ─── */
-const PHONE = "01018336004";
-const PHONE_INTL = "+201018336004";
-const WA_NUMBER = "201018336004";
+const PHONE = "01111136040";
+const PHONE_INTL = "+201111136040";
+const WA_NUMBER = "201111136040";
 const WA_MSG = "مرحباً، أرغب في الاستفسار عن هاسيندا رأس الحكمة - بالم هيلز";
 const WA_URL = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_MSG)}`;
 
@@ -90,6 +90,10 @@ export default function Home() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [mobileNav, setMobileNav] = useState(false);
   const [formStatus, setFormStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [showPopup, setShowPopup] = useState(false);
+  const [popupStatus, setPopupStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const popupFormRef = useRef<HTMLFormElement>(null);
+  const popupShownRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   /* Scroll animation */
@@ -103,7 +107,67 @@ export default function Home() {
     return () => obs.disconnect();
   }, []);
 
+  /* Popup trigger: scroll 60% OR 15 seconds */
+  useEffect(() => {
+    if (popupShownRef.current) return;
+
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const scrollTop = window.scrollY || doc.scrollTop;
+      const scrollH = doc.scrollHeight - window.innerHeight;
+      if (scrollH > 0 && scrollTop / scrollH >= 0.6) {
+        openPopup();
+      }
+    };
+
+    const timer = setTimeout(() => openPopup(), 15000);
+    window.addEventListener("scroll", onScroll, { passive: true });
+
+    function openPopup() {
+      if (popupShownRef.current) return;
+      popupShownRef.current = true;
+      setShowPopup(true);
+      document.body.classList.add("popup-open");
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(timer);
+    }
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      clearTimeout(timer);
+    };
+  }, []);
+
   const filtered = filter === "all" ? UNITS : UNITS.filter((u) => u.type === filter);
+
+  function closePopup() {
+    setShowPopup(false);
+    document.body.classList.remove("popup-open");
+  }
+
+  async function handlePopupSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!popupFormRef.current) return;
+    setPopupStatus("sending");
+    const fd = new FormData(popupFormRef.current);
+    const payload: Record<string, string> = {};
+    fd.forEach((v, k) => (payload[k] = v.toString()));
+    try {
+      const res = await fetch("https://api.web3forms.com/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setPopupStatus("sent");
+        popupFormRef.current.reset();
+        setTimeout(() => closePopup(), 2500);
+      } else throw new Error();
+    } catch {
+      setPopupStatus("error");
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -142,7 +206,7 @@ export default function Home() {
           <div className="header-actions">
             <a className="btn-call-header" href={`tel:${PHONE_INTL}`}>
               <PhoneIcon />
-              <span style={{ direction: "ltr" }}>0101 833 6004</span>
+              <span style={{ direction: "ltr" }}>0111 113 6040</span>
             </a>
             <a className="btn-register-header" href="#contact">سجل اهتمامك</a>
             <button className="mobile-menu-btn" onClick={() => setMobileNav(!mobileNav)} aria-label="القائمة">
@@ -478,7 +542,7 @@ export default function Home() {
           </p>
 
           <form className="contact-form" ref={formRef} onSubmit={handleSubmit} style={{ textAlign: "right" }}>
-            <input type="hidden" name="access_key" value="9ccc38bd-3017-4286-a082-e3aae869c3fa" />
+            <input type="hidden" name="access_key" value="f07760dd-aaaa-4cdf-99b7-90606313a5ba" />
             <input type="hidden" name="subject" value="Lead — هاسيندا رأس الحكمة بالم هيلز" />
             <input type="hidden" name="from_name" value="Hacienda Landing" />
             <input type="checkbox" name="botcheck" style={{ display: "none" }} />
@@ -551,12 +615,72 @@ export default function Home() {
         </div>
       </footer>
 
+      {/* LEAD POPUP */}
+      <div className={`popup-backdrop ${showPopup ? "open" : ""}`} onClick={closePopup} />
+      <div className={`popup-dialog ${showPopup ? "open" : ""}`} role="dialog" aria-modal="true">
+        <button className="popup-close" onClick={closePopup} aria-label="إغلاق">✕</button>
+        <span className="popup-badge">فرصة محدودة · هاسيندا رأس الحكمة</span>
+        <h2 className="popup-title">احجز مكانك في هاسيندا رأس الحكمة</h2>
+        <p className="popup-desc">
+          سجّل دلوقتي واحصل على ضمان تخصيص موقع مميز على ماستر بلان هاسيندا رأس الحكمة من بالم هيلز
+        </p>
+        <ul className="popup-perks">
+          <li>أولوية اختيار الموقع — فيو بحر أو لاندسكيب</li>
+          <li>5% مقدم فقط — تبدأ من 585 ألف جنيه</li>
+          <li>فريق المبيعات يرد عليك في دقايق</li>
+        </ul>
+
+        {popupStatus === "sent" ? (
+          <div style={{ textAlign: "center", padding: "20px 0" }}>
+            <div style={{ fontSize: 48, marginBottom: 12 }}>✓</div>
+            <p style={{ color: "var(--color-gold)", fontSize: 18, fontWeight: 700 }}>تم استلام بياناتك</p>
+            <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 14, marginTop: 8 }}>هنتواصل معاك قريب</p>
+          </div>
+        ) : (
+          <form className="popup-form" ref={popupFormRef} onSubmit={handlePopupSubmit}>
+            <input type="hidden" name="access_key" value="f07760dd-aaaa-4cdf-99b7-90606313a5ba" />
+            <input type="hidden" name="subject" value="Popup Lead — هاسيندا رأس الحكمة بالم هيلز" />
+            <input type="hidden" name="from_name" value="Hacienda Popup" />
+            <input type="checkbox" name="botcheck" style={{ display: "none" }} />
+            <div className="form-field">
+              <label>الاسم *</label>
+              <input name="name" type="text" placeholder="الاسم الكامل" required />
+            </div>
+            <div className="form-field">
+              <label>رقم الموبايل *</label>
+              <input name="phone" type="tel" dir="ltr" placeholder="01012345678" required />
+            </div>
+            <div className="form-field">
+              <label>نوع الوحدة</label>
+              <select name="unit_type">
+                <option value="غير محدد">اختر نوع الوحدة</option>
+                <option value="بيتش هوم">بيتش هوم</option>
+                <option value="شاليه">شاليه</option>
+                <option value="توين هاوس">توين هاوس</option>
+                <option value="فيلا">فيلا</option>
+              </select>
+            </div>
+            <button type="submit" className="popup-submit" disabled={popupStatus === "sending"}>
+              {popupStatus === "sending" ? "جاري الإرسال..." : "احجز موقعي الآن"}
+            </button>
+            {popupStatus === "error" && (
+              <p style={{ color: "#ef4444", fontSize: 13, textAlign: "center", marginTop: 8 }}>
+                حدث خطأ — جرب تاني أو كلمنا واتساب
+              </p>
+            )}
+            <a className="popup-wa-link" href={WA_URL} target="_blank" rel="noopener">
+              💬 تواصل واتساب
+            </a>
+          </form>
+        )}
+      </div>
+
       {/* MOBILE BOTTOM BAR */}
       <nav className="mobile-bar">
         <div className="mobile-bar-inner">
           <a className="bar-call" href={`tel:${PHONE_INTL}`}>
             <PhoneIcon />
-            <span>0101 833 6004</span>
+            <span>0111 113 6040</span>
           </a>
           <a className="bar-register" href="#contact">سجل اهتمامك</a>
         </div>
